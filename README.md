@@ -1,6 +1,10 @@
 # EDA-Tools-OpenSource
 
-Automated, cross-platform installation scripts for **Open-Source VLSI and EDA tools** on **macOS** (Apple Silicon & Intel) and **Linux** (Ubuntu 22.04/24.04, VirtualBox, and WSL2).
+[![Release](https://img.shields.io/github/v/release/gk2work/EDA-Tools-OpenSource)](https://github.com/gk2work/EDA-Tools-OpenSource/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Linux%20%7C%20WSL2-brightgreen.svg)](#supported-platforms)
+
+Automated, cross-platform installation scripts and CLI package for **Open-Source VLSI and EDA tools** on **macOS** (Apple Silicon & Intel) and **Linux** (Ubuntu 22.04/24.04, VirtualBox, and WSL2).
 
 This repository provides ready-to-use shell scripts to install, configure, and verify an open-source ASIC design environment covering RTL design, simulation, synthesis, physical design, analog design, static timing analysis, LVS/DRC verification, and **SKY130 OpenPDKs** support.
 
@@ -46,17 +50,64 @@ This repository provides ready-to-use shell scripts to install, configure, and v
 
 ```text
 EDA-Tools-OpenSource/
-├── openlaneinstall.sh    # OpenLane + Docker + SKY130 setup (macOS & Linux/WSL2)
-├── pdk.sh                # Analog tools + OpenTimer + SKY130 OpenPDKs (macOS & Linux/WSL2)
-├── install_digital.sh    # Digital RTL-to-GDSII tools (macOS & Linux/WSL2)
-├── verify.sh             # Cross-platform tool & PDK verification script
+├── eda-tools                        # Unified CLI wrapper (install / verify / version)
+├── openlaneinstall.sh               # OpenLane + Docker + SKY130 setup (macOS & Linux/WSL2)
+├── pdk.sh                           # Analog tools + OpenTimer + SKY130 OpenPDKs (macOS & Linux/WSL2)
+├── install_digital.sh               # Digital RTL-to-GDSII tools (macOS & Linux/WSL2)
+├── verify.sh                        # Cross-platform tool & PDK verification script
+├── Makefile                         # Package build (dist), install, uninstall, test targets
+├── Formula/
+│   └── eda-tools-opensource.rb      # Homebrew formula (macOS & Linux)
+├── VERSION                          # Package version (1.0.0)
+├── CHANGELOG.md                     # Release notes history
+├── LICENSE                          # MIT License
 ├── .gitignore
 └── README.md
 ```
 
 ---
 
-## Quick Start
+## Install as a Package
+
+### Option A: Homebrew (macOS & Linux)
+
+```bash
+git clone https://github.com/gk2work/EDA-Tools-OpenSource.git
+cd EDA-Tools-OpenSource
+brew install --formula ./Formula/eda-tools-opensource.rb
+```
+
+### Option B: Release Tarball + `make install`
+
+Download the latest archive from [Releases](https://github.com/gk2work/EDA-Tools-OpenSource/releases/latest):
+
+```bash
+curl -LO https://github.com/gk2work/EDA-Tools-OpenSource/releases/download/v1.0.0/eda-tools-opensource-1.0.0.tar.gz
+curl -LO https://github.com/gk2work/EDA-Tools-OpenSource/releases/download/v1.0.0/eda-tools-opensource-1.0.0.tar.gz.sha256
+shasum -a 256 -c eda-tools-opensource-1.0.0.tar.gz.sha256
+tar -xzf eda-tools-opensource-1.0.0.tar.gz
+cd eda-tools-opensource-1.0.0
+make install
+```
+
+*(Override the destination prefix with `make install PREFIX=/your/prefix`. Uninstall with `make uninstall`.)*
+
+### Using the `eda-tools` CLI
+
+```bash
+eda-tools --version
+eda-tools verify
+eda-tools install openlane
+eda-tools install analog
+eda-tools install digital
+eda-tools install digital --build-openroad   # macOS optional native build
+eda-tools install digital --skip-openroad    # Linux skip native build
+eda-tools install all
+```
+
+---
+
+## Quick Start (Direct from Source)
 
 ### 1. Clone the Repository
 
@@ -228,6 +279,12 @@ openlane
 
 **Gautam Kumar**  
 GitHub: [@gk2work](https://github.com/gk2work)
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright © 2026 Gautam Kumar.
 
 ---
 
