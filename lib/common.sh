@@ -5,6 +5,7 @@
 
 OS="$(uname -s)"
 ARCH="$(uname -m)"
+export OS ARCH
 
 log_info()  { printf '[INFO]  %s\n' "$*"; }
 log_warn()  { printf '[WARN]  %s\n' "$*" >&2; }

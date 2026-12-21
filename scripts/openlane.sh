@@ -140,11 +140,11 @@ setup_linux() {
         sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
         sudo chmod a+r /etc/apt/keyrings/docker.asc
 
-        local codename arch
+        local codename dpkg_arch
         codename="$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")"
-        arch="$(dpkg --print-architecture)"
+        dpkg_arch="$(dpkg --print-architecture)"
         printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
-            "$arch" "$codename" | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+            "$dpkg_arch" "$codename" | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
 
         sudo apt-get update -y
         sudo apt-get install -y docker-ce docker-ce-cli containerd.io
