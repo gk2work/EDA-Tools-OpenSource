@@ -40,6 +40,39 @@ detect_jobs() {
     echo "[INFO] Detected ${cores} CPU cores, using ${JOBS} parallel jobs."
 }
 
+validate_labroot() {
+    local raw="${1:-}"
+    if [ -z "$raw" ]; then
+        echo "[ERROR] LABROOT must not be empty." >&2
+        exit 1
+    fi
+    case "$raw" in
+        /*) ;;
+        *)
+            echo "[ERROR] LABROOT must be an absolute path: ${raw}" >&2
+            exit 1
+            ;;
+    esac
+    local cleaned="$raw"
+    while [ "$cleaned" != "/" ] && [ "${cleaned%/}" != "$cleaned" ]; do
+        cleaned="${cleaned%/}"
+    done
+    case "$cleaned" in
+        /|/bin|/boot|/dev|/etc|/home|/lib|/lib64|/opt|/proc|/root|/run|/sbin|/srv|/sys|/tmp|/usr|/var|/Applications|/Library|/System|/Users|"$HOME")
+            echo "[ERROR] Refusing unsafe LABROOT path: ${raw}" >&2
+            echo "        Use a dedicated directory (e.g., /labroot or \$HOME/eda-lab)." >&2
+            exit 1
+            ;;
+    esac
+    case "$cleaned" in
+        */..|*/../*|*/./*|*/.)
+            echo "[ERROR] LABROOT must not contain relative path segments: ${raw}" >&2
+            exit 1
+            ;;
+    esac
+    LABROOT="$cleaned"
+}
+
 clone_or_reuse() {
     local url="$1"
     local dest="$2"
@@ -211,6 +244,7 @@ install_macos() {
 
     BREW_PREFIX="$(brew --prefix)"
     LABROOT="${LABROOT:-$HOME/eda-lab}"
+    validate_labroot "$LABROOT"
     PDK_WORK="${LABROOT}/pdk"
     mkdir -p "$PDK_WORK"
 
@@ -304,6 +338,7 @@ install_macos() {
 
 install_linux() {
     LABROOT="${LABROOT:-/labroot}"
+    validate_labroot "$LABROOT"
     PDK_WORK="${LABROOT}/pdk"
 
     echo "=================================================="
