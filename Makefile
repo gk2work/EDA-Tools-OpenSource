@@ -20,8 +20,9 @@ DISTDIR := dist
 ARCHIVE := $(DISTDIR)/$(PACKAGE)-$(VERSION).tar.gz
 SHAFILE := $(ARCHIVE).sha256
 
-SCRIPTS := openlaneinstall.sh pdk.sh install_digital.sh verify.sh
-PKG_FILES := eda-tools $(SCRIPTS) VERSION LICENSE README.md CHANGELOG.md Makefile
+SCRIPTS   := openlaneinstall.sh pdk.sh install_digital.sh verify.sh
+LIB_FILES := lib/common.sh
+PKG_FILES := eda-tools $(SCRIPTS) $(LIB_FILES) VERSION LICENSE README.md CHANGELOG.md Makefile
 
 .PHONY: all help test verify install uninstall dist clean
 
@@ -31,20 +32,19 @@ help:
 	@echo "$(PACKAGE) v$(VERSION)"
 	@echo ""
 	@echo "Targets:"
-	@echo "  make test       Validate shell syntax and CLI entrypoint"
+	@echo "  make test       Validate shell syntax, helper guards, and CLI entrypoint"
 	@echo "  make verify     Check installed EDA tools on this system"
-	@echo "  make install    Install eda-tools CLI and scripts to PREFIX=$(PREFIX)"
+	@echo "  make install    Install eda-tools CLI and modules to PREFIX=$(PREFIX)"
 	@echo "  make uninstall  Remove installed files from PREFIX=$(PREFIX)"
 	@echo "  make dist       Build release tarball and SHA256 checksum in $(DISTDIR)/"
 	@echo "  make clean      Remove $(DISTDIR)/"
 
 test:
-	@echo "[TEST] Checking shell script syntax..."
-	bash -n eda-tools $(SCRIPTS)
-	@echo "[TEST] Checking CLI entrypoint..."
+	@echo "[TEST] Checking shell syntax..."
+	bash -n eda-tools $(SCRIPTS) $(LIB_FILES)
+	@echo "[TEST] Checking CLI commands..."
 	./eda-tools --version
 	./eda-tools --help >/dev/null
-	@echo "[TEST] Checking script path resolution..."
 	./eda-tools path >/dev/null
 	@echo "[TEST] All checks passed."
 
@@ -53,9 +53,10 @@ verify:
 
 install:
 	@echo "[INFO] Installing $(PACKAGE) v$(VERSION) to $(PREFIX)..."
-	install -d "$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(DATADIR)"
+	install -d "$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(DATADIR)/lib"
 	install -m 0755 eda-tools "$(DESTDIR)$(BINDIR)/eda-tools"
 	install -m 0755 $(SCRIPTS) "$(DESTDIR)$(DATADIR)/"
+	install -m 0644 $(LIB_FILES) "$(DESTDIR)$(DATADIR)/lib/"
 	install -m 0644 VERSION LICENSE README.md CHANGELOG.md "$(DESTDIR)$(DATADIR)/"
 	@echo "[OK] Installed: $(DESTDIR)$(BINDIR)/eda-tools"
 

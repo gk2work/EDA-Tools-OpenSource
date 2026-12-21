@@ -26,7 +26,7 @@ find_data_dir() {
         "${SCRIPT_DIR}/../libexec" \
         "${SCRIPT_DIR}/../share/eda-tools-opensource"
     do
-        if [ -f "${candidate}/verify.sh" ] && [ -f "${candidate}/install_digital.sh" ]; then
+        if [ -f "${candidate}/verify.sh" ] && [ -f "${candidate}/lib/common.sh" ]; then
             cd -P "$candidate" && pwd
             return 0
         fi

@@ -1,85 +1,58 @@
 #!/usr/bin/env bash
-#============================================================#
-# Open-Source EDA Tools Verification Script                  #
-# Author         : Gautam Kumar                              #
-# GitHub         : https://github.com/gk2work                #
-# Compatible With: macOS & Linux/WSL2                        #
-#============================================================#
+# Check installed open-source EDA tools and SKY130 PDK paths
+# Copyright (c) 2026 Gautam Kumar (https://github.com/gk2work)
+# SPDX-License-Identifier: MIT
 
 set -u
 
-OS="$(uname -s)"
-ARCH="$(uname -m)"
+SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
 
-echo "#============================================================#"
-echo "# EDA Tools Verification                                     #"
-echo "# Author : Gautam Kumar (github.com/gk2work)                 #"
-echo "# System : ${OS} (${ARCH})                                   #"
-echo "#============================================================#"
-echo ""
+printf 'EDA Tools Environment Check — %s (%s)\n\n' "$OS" "$ARCH"
 
 FOUND=0
 MISSING=0
 
-check_tool() {
-    local label="$1"
-    local cmd="$2"
-    if command -v "$cmd" >/dev/null 2>&1; then
-        local path version=""
-        path="$(command -v "$cmd")"
-        for flag in --version -version -V -v; do
-            local out
-            out="$("$cmd" "$flag" 2>/dev/null | head -n 1 || true)"
-            if [ -n "$out" ]; then
-                version="$out"
-                break
-            fi
-        done
-        printf "[OK]      %-18s %s\n" "$label" "$path"
-        if [ -n "$version" ]; then
-            printf "          %-18s %s\n" "" "$version"
-        fi
+check() {
+    if report_tool "$1" "$2"; then
         FOUND=$((FOUND + 1))
     else
-        printf "[MISSING] %-18s (%s not found in PATH)\n" "$label" "$cmd"
         MISSING=$((MISSING + 1))
     fi
 }
 
-check_tool "Yosys" "yosys"
-check_tool "Verilator" "verilator"
-check_tool "Icarus Verilog" "iverilog"
-check_tool "GTKWave" "gtkwave"
-check_tool "OpenROAD" "openroad"
-check_tool "OpenSTA" "sta"
-check_tool "OpenTimer" "ot-shell"
-check_tool "OpenLane" "openlane"
-check_tool "Magic" "magic"
-check_tool "Xschem" "xschem"
-check_tool "Ngspice" "ngspice"
-check_tool "Netgen" "netgen"
-check_tool "Docker" "docker"
+check "Yosys"          "yosys"
+check "Verilator"      "verilator"
+check "Icarus Verilog" "iverilog"
+check "GTKWave"        "gtkwave"
+check "OpenROAD"       "openroad"
+check "OpenSTA"        "sta"
+check "OpenTimer"      "ot-shell"
+check "OpenLane"       "openlane"
+check "Magic"          "magic"
+check "Xschem"         "xschem"
+check "Ngspice"        "ngspice"
+check "Netgen"         "netgen"
+check "Docker"         "docker"
 
 if [ "$OS" = "Darwin" ]; then
-    check_tool "RISC-V GCC" "riscv64-elf-gcc"
+    check "RISC-V GCC" "riscv64-elf-gcc"
     if command -v klayout >/dev/null 2>&1; then
-        check_tool "KLayout" "klayout"
+        check "KLayout" "klayout"
     elif [ -d "/Applications/klayout.app" ]; then
-        printf "[OK]      %-18s %s\n" "KLayout" "/Applications/klayout.app"
+        printf '[OK]      %-18s %s\n' "KLayout" "/Applications/klayout.app"
         FOUND=$((FOUND + 1))
     else
-        printf "[MISSING] %-18s (klayout not found)\n" "KLayout"
+        printf '[MISSING] %-18s (klayout not found)\n' "KLayout"
         MISSING=$((MISSING + 1))
     fi
 else
-    check_tool "RISC-V GCC" "riscv64-unknown-elf-gcc"
-    check_tool "KLayout" "klayout"
+    check "RISC-V GCC" "riscv64-unknown-elf-gcc"
+    check "KLayout"    "klayout"
 fi
 
-echo ""
-echo "------------------------------------------------------------"
-echo " PDK Directory Check"
-echo "------------------------------------------------------------"
+printf '\nSKY130 PDK locations:\n'
 PDK_FOUND=0
 for dir in \
     "${PDK_ROOT:-}" \
@@ -87,18 +60,15 @@ for dir in \
     "/usr/local/share/pdk/sky130B" \
     "/opt/homebrew/share/pdk/sky130A" \
     "/opt/homebrew/share/pdk/sky130B" \
-    "$HOME/.ciel"
+    "${HOME}/.ciel"
 do
     if [ -n "$dir" ] && [ -d "$dir" ]; then
-        printf "[OK]      %s\n" "$dir"
+        printf '[OK]      %s\n' "$dir"
         PDK_FOUND=1
     fi
 done
 if [ "$PDK_FOUND" -eq 0 ]; then
-    echo "[MISSING] SKY130 PDK directory not detected."
+    printf '[MISSING] No SKY130 PDK directory found\n'
 fi
 
-echo ""
-echo "============================================================"
-echo " Summary: ${FOUND} tools found, ${MISSING} tools missing"
-echo "============================================================"
+printf '\nSummary: %d found, %d missing\n' "$FOUND" "$MISSING"

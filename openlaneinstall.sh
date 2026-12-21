@@ -1,345 +1,195 @@
 #!/usr/bin/env bash
-#============================================================#
-# OpenLane Complete Installation Script                      #
-# Author         : Gautam Kumar                              #
-# GitHub         : https://github.com/gk2work                #
-# Purpose        : Install Docker, OpenLane & Launcher Alias #
-# Compatible With:                                           #
-#   - macOS (Apple Silicon arm64 & Intel x86_64)             #
-#   - Ubuntu 22.04 / 24.04 Native & VirtualBox               #
-#   - WSL2 & Multi-user Linux Labs                           #
-#============================================================#
+# OpenLane + Docker environment setup for macOS, Ubuntu, and WSL2
+# Copyright (c) 2026 Gautam Kumar (https://github.com/gk2work)
+# SPDX-License-Identifier: MIT
 
 set -euo pipefail
 
-OS="$(uname -s)"
-ARCH="$(uname -m)"
+SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
 
-echo "#============================================================#"
-echo "# OpenLane Complete Installation Script                      #"
-echo "# Author         : Gautam Kumar                              #"
-echo "# GitHub         : github.com/gk2work                        #"
-echo "# Detected OS    : ${OS} (${ARCH})                           #"
-echo "#============================================================#"
+prepare_openlane_tree() {
+    local root="$1"
+    local ol_dir="${root}/OpenLane"
+    local designs_tmp="${root}/openlane-ci-designs"
 
-detect_macos_brew() {
-    if ! command -v brew >/dev/null 2>&1; then
-        if [ -x /opt/homebrew/bin/brew ]; then
-            eval "$(/opt/homebrew/bin/brew shellenv)"
-        elif [ -x /usr/local/bin/brew ]; then
-            eval "$(/usr/local/bin/brew shellenv)"
-        else
-            echo "[ERROR] Homebrew is required on macOS."
-            echo "Install it from https://brew.sh and re-run this script."
-            exit 1
-        fi
+    mkdir -p "$root"
+
+    log_step "Fetching OpenLane repository"
+    sync_repo "https://github.com/The-OpenROAD-Project/OpenLane.git" "$ol_dir"
+
+    log_step "Fetching sample CI designs"
+    sync_repo "https://github.com/efabless/openlane-ci-designs.git" "$designs_tmp" --depth 1
+    if [ -d "$designs_tmp" ]; then
+        cp -r "${designs_tmp}/"* "${ol_dir}/designs/" 2>/dev/null || true
+        rm -rf "$designs_tmp"
     fi
-    BREW_PREFIX="$(brew --prefix)"
+
+    rm -rf "${ol_dir}/venv"
 }
 
-validate_labroot() {
-    local raw="${1:-}"
-    if [ -z "$raw" ]; then
-        echo "[ERROR] LABROOT must not be empty." >&2
-        exit 1
-    fi
-    case "$raw" in
-        /*) ;;
-        *)
-            echo "[ERROR] LABROOT must be an absolute path: ${raw}" >&2
-            exit 1
-            ;;
-    esac
-    # Strip trailing slashes while preserving "/"
-    local cleaned="$raw"
-    while [ "$cleaned" != "/" ] && [ "${cleaned%/}" != "$cleaned" ]; do
-        cleaned="${cleaned%/}"
-    done
-    case "$cleaned" in
-        /|/bin|/boot|/dev|/etc|/home|/lib|/lib64|/opt|/proc|/root|/run|/sbin|/srv|/sys|/tmp|/usr|/var|/Applications|/Library|/System|/Users|"$HOME")
-            echo "[ERROR] Refusing unsafe LABROOT path: ${raw}" >&2
-            echo "        Use a dedicated directory (e.g., /labroot or \$HOME/eda-lab)." >&2
-            exit 1
-            ;;
-    esac
-    case "$cleaned" in
-        */..|*/../*|*/./*|*/.)
-            echo "[ERROR] LABROOT must not contain relative path segments: ${raw}" >&2
-            exit 1
-            ;;
-    esac
-    LABROOT="$cleaned"
-}
+write_launcher() {
+    local bin_dir="$1"
+    local ol_dir="$2"
+    local use_sudo="${3:-no}"
+    local x11_mode="$4"
+    local launcher="${bin_dir}/openlane"
 
-install_macos() {
-    detect_macos_brew
-    LABROOT="${LABROOT:-$HOME/eda-lab}"
-    validate_labroot "$LABROOT"
-    BIN_DIR="${BREW_PREFIX}/bin"
-
-    echo "=================================================="
-    echo " Installing macOS Dependencies via Homebrew"
-    echo "=================================================="
-    brew update
-    brew install curl git make python@3 python-tk || true
-
-    echo "=================================================="
-    echo " Checking Docker Desktop"
-    echo "=================================================="
-    if ! command -v docker >/dev/null 2>&1; then
-        echo "[INFO] Installing Docker Desktop..."
-        brew install --cask docker-desktop
-    else
-        echo "[INFO] Docker CLI found: $(command -v docker)"
-    fi
-
-    if ! [ -d /Applications/XQuartz.app ] && [ ! -x /opt/X11/bin/xquartz ]; then
-        echo "[INFO] Installing XQuartz for X11 GUI forwarding..."
-        brew install --cask xquartz || echo "[WARN] Could not install XQuartz automatically."
-    fi
-
-    if ! docker info >/dev/null 2>&1; then
-        echo ""
-        echo "[ACTION REQUIRED] Docker daemon is not running."
-        echo "Please launch Docker Desktop (from Applications), wait until it is ready,"
-        echo "and re-run: $0"
-        exit 1
-    fi
-
-    echo "=================================================="
-    echo " Verifying Docker Installation"
-    echo "=================================================="
-    docker run --rm hello-world
-
-    setup_openlane_repo "$LABROOT"
-
-    echo "=================================================="
-    echo " Building & Testing OpenLane"
-    echo "=================================================="
-    cd "${LABROOT}/OpenLane"
-    make
-    make test
-
-    echo "=================================================="
-    echo " Creating OpenLane Launcher Command"
-    echo "=================================================="
-    mkdir -p "$BIN_DIR"
-    cat > "${BIN_DIR}/openlane" << EOF
+    local content
+    content=$(cat << EOF
 #!/usr/bin/env bash
-# OpenLane Launcher (macOS) - Gautam Kumar
+# OpenLane container launcher — eda-tools-opensource
+set -euo pipefail
 
-OL_DIR="\${LABROOT:-${LABROOT}}/OpenLane"
-USER_OL_DIR="\$HOME/OpenLaneUser"
-mkdir -p "\$USER_OL_DIR/designs"
+OL_DIR="\${OPENLANE_HOME:-${ol_dir}}"
+WORK_DIR="\${HOME}/openlane-workspace"
+mkdir -p "\${WORK_DIR}/designs"
 
-if [ ! -d "\$USER_OL_DIR/designs/spm" ] && [ -d "\$OL_DIR/designs" ]; then
-    echo "[INFO] Copying example designs to \$USER_OL_DIR/designs ..."
-    cp -r "\$OL_DIR/designs/"* "\$USER_OL_DIR/designs/" 2>/dev/null || true
-fi
-
-if ! docker info >/dev/null 2>&1; then
-    echo "[ERROR] Docker Desktop is not running. Start Docker Desktop and try again."
+if [ ! -d "\${OL_DIR}" ]; then
+    echo "[ERROR] OpenLane checkout not found at \${OL_DIR}" >&2
     exit 1
 fi
 
-echo "========================================"
-echo " OpenLane started for user: \$USER"
-echo " Workspace : \$USER_OL_DIR"
-echo " OpenLane  : \$OL_DIR"
-echo "========================================"
-
-if command -v xhost >/dev/null 2>&1; then
-    xhost +localhost >/dev/null 2>&1 || true
+if ! docker info >/dev/null 2>&1; then
+    echo "[ERROR] Docker daemon is not running." >&2
+    exit 1
 fi
 
-export DISPLAY="\${DISPLAY:-host.docker.internal:0}"
-cd "\$OL_DIR"
+if [ ! -d "\${WORK_DIR}/designs/spm" ] && [ -d "\${OL_DIR}/designs" ]; then
+    cp -r "\${OL_DIR}/designs/"* "\${WORK_DIR}/designs/" 2>/dev/null || true
+fi
+
+if [ "${x11_mode}" = "macos" ]; then
+    command -v xhost >/dev/null 2>&1 && xhost +localhost >/dev/null 2>&1 || true
+    export DISPLAY="\${DISPLAY:-host.docker.internal:0}"
+else
+    command -v xhost >/dev/null 2>&1 && xhost +local:docker >/dev/null 2>&1 || true
+fi
+
+printf 'Starting OpenLane (workspace: %s)\n' "\${WORK_DIR}"
+cd "\${OL_DIR}"
 exec make mount
 EOF
-    chmod +x "${BIN_DIR}/openlane"
+)
+
+    if [ "$use_sudo" = "yes" ]; then
+        printf '%s\n' "$content" | sudo tee "$launcher" >/dev/null
+        sudo chmod 0755 "$launcher"
+    else
+        mkdir -p "$bin_dir"
+        printf '%s\n' "$content" > "$launcher"
+        chmod 0755 "$launcher"
+    fi
+    log_info "Installed launcher: ${launcher}"
 }
 
-install_linux() {
-    LABROOT="${LABROOT:-/labroot}"
-    validate_labroot "$LABROOT"
-    BIN_DIR="/usr/local/bin"
+setup_macos() {
+    ensure_homebrew
+    validate_workspace "${LABROOT:-$HOME/eda-lab}"
 
-    echo "=================================================="
-    echo " Updating System Packages"
-    echo "=================================================="
-    sudo apt-get update -y
-    sudo apt-get upgrade -y
+    log_step "Installing macOS prerequisites via Homebrew"
+    brew update
+    brew install curl git make python@3 python-tk || true
 
-    echo "=================================================="
-    echo " Installing Required Dependencies"
-    echo "=================================================="
-    sudo apt-get install -y \
-        ca-certificates \
-        curl \
-        build-essential \
-        python3 \
-        python3-venv \
-        python3-pip \
-        python3-tk \
-        make \
-        git \
-        x11-xserver-utils \
-        xauth \
-        mesa-utils \
-        libgl1 \
-        libglx-mesa0 \
-        libgl1-mesa-dri \
-        x11-apps
-
-    echo "=================================================="
-    echo " Installing Docker Engine"
-    echo "=================================================="
     if ! command -v docker >/dev/null 2>&1; then
+        log_step "Installing Docker Desktop"
+        brew install --cask docker-desktop
+    fi
+
+    if [ ! -d /Applications/XQuartz.app ] && [ ! -x /opt/X11/bin/xquartz ]; then
+        log_step "Installing XQuartz for X11 display forwarding"
+        brew install --cask xquartz || log_warn "XQuartz install skipped; install manually for GUI support."
+    fi
+
+    if ! docker info >/dev/null 2>&1; then
+        log_error "Docker Desktop is not running. Start Docker Desktop and re-run this command."
+        exit 1
+    fi
+
+    log_step "Checking Docker runtime"
+    docker run --rm hello-world
+
+    prepare_openlane_tree "$LABROOT"
+
+    log_step "Building and testing OpenLane"
+    (
+        cd "${LABROOT}/OpenLane"
+        make
+        make test
+    )
+
+    log_step "Installing openlane launcher"
+    write_launcher "${BREW_PREFIX}/bin" "${LABROOT}/OpenLane" "no" "macos"
+}
+
+setup_linux() {
+    validate_workspace "${LABROOT:-/labroot}"
+
+    log_step "Installing Ubuntu/Debian prerequisites"
+    sudo apt-get update -y
+    sudo apt-get install -y \
+        ca-certificates curl build-essential git make \
+        python3 python3-venv python3-pip python3-tk \
+        xauth x11-xserver-utils x11-apps mesa-utils \
+        libgl1 libglx-mesa0 libgl1-mesa-dri
+
+    if ! command -v docker >/dev/null 2>&1; then
+        log_step "Installing Docker Engine from official APT repository"
         sudo install -m 0755 -d /etc/apt/keyrings
-        sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
-            -o /etc/apt/keyrings/docker.asc
+        sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
         sudo chmod a+r /etc/apt/keyrings/docker.asc
 
-        echo \
-          "deb [arch=$(dpkg --print-architecture) \
-          signed-by=/etc/apt/keyrings/docker.asc] \
-          https://download.docker.com/linux/ubuntu \
-          $(. /etc/os-release && echo "${VERSION_CODENAME}") stable" | \
-          sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+        local codename arch
+        codename="$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")"
+        arch="$(dpkg --print-architecture)"
+        printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
+            "$arch" "$codename" | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
 
         sudo apt-get update -y
         sudo apt-get install -y docker-ce docker-ce-cli containerd.io
     else
-        echo "[INFO] Docker already installed: $(command -v docker)"
+        log_info "Docker already available: $(command -v docker)"
     fi
 
-    echo "=================================================="
-    echo " Starting Docker Service"
-    echo "=================================================="
+    log_step "Ensuring Docker service is active"
     if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-        sudo systemctl start docker
-        sudo systemctl enable docker
+        sudo systemctl enable --now docker
     else
         sudo service docker start
     fi
 
-    echo "=================================================="
-    echo " Verifying Docker Installation"
-    echo "=================================================="
-    sudo docker run --rm hello-world
-
-    echo "=================================================="
-    echo " Configuring Docker Permissions"
-    echo "=================================================="
     sudo groupadd docker 2>/dev/null || true
     sudo usermod -aG docker "$USER"
+    sudo docker run --rm hello-world
 
     if [ ! -d "$LABROOT" ]; then
-        echo "Creating ${LABROOT} ..."
         sudo mkdir -p "$LABROOT"
     fi
-    sudo chown -R "$USER:$USER" "$LABROOT"
+    sudo chown -R "${USER}:${USER}" "$LABROOT"
 
-    setup_openlane_repo "$LABROOT"
+    prepare_openlane_tree "$LABROOT"
 
-    sudo chown -R "$USER:$USER" "${LABROOT}/OpenLane"
-    sudo chown -R "$USER:$USER" "$HOME/.ciel" 2>/dev/null || true
+    sudo chown -R "${USER}:${USER}" "${LABROOT}/OpenLane"
+    [ -d "${HOME}/.ciel" ] && sudo chown -R "${USER}:${USER}" "${HOME}/.ciel" || true
     git config --global --add safe.directory "${LABROOT}/OpenLane"
 
-    echo "=================================================="
-    echo " Building & Testing OpenLane"
-    echo "=================================================="
-    sg docker -c "
-        set -euo pipefail
-        docker run --rm hello-world
-        cd '${LABROOT}/OpenLane'
-        make
-        make test
-    "
+    log_step "Building and testing OpenLane"
+    sg docker -c "set -euo pipefail; cd '${LABROOT}/OpenLane'; make; make test"
 
-    echo "=================================================="
-    echo " Creating OpenLane Launcher Command"
-    echo "=================================================="
-    sudo tee "${BIN_DIR}/openlane" > /dev/null << EOF
-#!/usr/bin/env bash
-# OpenLane Launcher (Linux/WSL2) - Gautam Kumar
-
-OL_DIR="\${LABROOT:-${LABROOT}}/OpenLane"
-USER_OL_DIR="\$HOME/OpenLaneUser"
-mkdir -p "\$USER_OL_DIR/designs"
-
-if [ ! -d "\$USER_OL_DIR/designs/spm" ] && [ -d "\$OL_DIR/designs" ]; then
-    echo "[INFO] Copying example designs to \$USER_OL_DIR/designs ..."
-    cp -r "\$OL_DIR/designs/"* "\$USER_OL_DIR/designs/" 2>/dev/null || true
-fi
-
-echo "========================================"
-echo " OpenLane started for user: \$USER"
-echo " Workspace : \$USER_OL_DIR"
-echo " OpenLane  : \$OL_DIR"
-echo "========================================"
-
-xhost +local:docker >/dev/null 2>&1 || true
-
-cd "\$OL_DIR"
-exec make mount
-EOF
-    sudo chmod +x "${BIN_DIR}/openlane"
+    log_step "Installing openlane launcher"
+    write_launcher "/usr/local/bin" "${LABROOT}/OpenLane" "yes" "linux"
+    log_info "Log out and back in so your session picks up the 'docker' group."
 }
 
-setup_openlane_repo() {
-    local root_dir="$1"
-    mkdir -p "$root_dir"
-
-    echo "=================================================="
-    echo " Cloning OpenLane Repository"
-    echo "=================================================="
-    if [ ! -d "${root_dir}/OpenLane/.git" ]; then
-        git clone https://github.com/The-OpenROAD-Project/OpenLane.git "${root_dir}/OpenLane"
-    else
-        echo "[INFO] OpenLane repository already exists at ${root_dir}/OpenLane."
-    fi
-
-    echo "=================================================="
-    echo " Downloading OpenLane CI Designs"
-    echo "=================================================="
-    if [ ! -d "${root_dir}/openlane-ci-designs/.git" ]; then
-        git clone https://github.com/efabless/openlane-ci-designs.git "${root_dir}/openlane-ci-designs"
-    fi
-
-    if [ -d "${root_dir}/openlane-ci-designs" ]; then
-        cp -r "${root_dir}/openlane-ci-designs/"* "${root_dir}/OpenLane/designs/" 2>/dev/null || true
-        rm -rf "${root_dir}/openlane-ci-designs"
-        echo "[INFO] CI designs copied into ${root_dir}/OpenLane/designs."
-    fi
-
-    echo "=================================================="
-    echo " Cleaning Previous Virtual Environment"
-    echo "=================================================="
-    rm -rf "${root_dir}/OpenLane/venv"
-}
-
+log_info "OpenLane setup (${OS} / ${ARCH})"
 case "$OS" in
-    Darwin) install_macos ;;
-    Linux)  install_linux ;;
+    Darwin) setup_macos ;;
+    Linux)  setup_linux ;;
     *)
-        echo "[ERROR] Unsupported operating system: ${OS}"
+        log_error "Unsupported OS: ${OS}"
         exit 1
         ;;
 esac
 
-echo ""
-echo "=================================================="
-echo " OpenLane Installation Completed Successfully"
-echo "=================================================="
-if [ "$OS" = "Linux" ]; then
-    echo "IMPORTANT: Please log out and log back in to refresh Docker group permissions."
-else
-    echo "TIP: Ensure XQuartz is running if you plan to open GUI tools inside Docker."
-fi
-echo ""
-echo "Launch OpenLane using:"
-echo "  openlane"
-echo ""
-echo "===== SETUP COMPLETE ====="
-echo "# Author : Gautam Kumar (github.com/gk2work)"
+log_step "Done. Launch OpenLane with: openlane"
