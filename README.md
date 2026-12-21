@@ -291,3 +291,9 @@ Released under the [MIT License](LICENSE). Copyright © 2026 Gautam Kumar.
 ## Disclaimer
 
 These scripts are provided **"as is"** without warranty of any kind, express or implied. Review scripts carefully before running them on your system. The author shall not be held responsible for any damage, data loss, configuration issues, or system instability arising from their use. Intended solely for educational, research, and open-source VLSI/ASIC development purposes.
+
+---
+
+## Tags
+
+`#EDA` `#VLSI` `#ASIC` `#ASICDesign` `#ChipDesign` `#RTLtoGDSII` `#OpenSourceEDA` `#OpenSourceVLSI` `#OpenLane` `#OpenROAD` `#SKY130` `#OpenPDKs` `#Yosys` `#Verilator` `#IcarusVerilog` `#GTKWave` `#OpenSTA` `#OpenTimer` `#RISCV` `#MagicVLSI` `#Xschem` `#Ngspice` `#Netgen` `#KLayout` `#Verilog` `#SystemVerilog` `#StaticTimingAnalysis` `#PhysicalDesign` `#AnalogICDesign` `#DigitalDesign` `#macOS` `#AppleSilicon` `#Ubuntu` `#Linux` `#WSL2` `#Homebrew` `#Docker`
