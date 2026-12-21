@@ -1,9 +1,9 @@
 # EDA-Tools-OpenSource
 
-[![CI](https://github.com/gk2work/EDA-Tools-OpenSource/actions/workflows/ci.yml/badge.svg)](https://github.com/gk2work/EDA-Tools-OpenSource/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/gk2work/EDA-Tools-OpenSource)](https://github.com/gk2work/EDA-Tools-OpenSource/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Linux%20%7C%20WSL2-brightgreen.svg)](#supported-platforms)
+[![Local Tests](https://img.shields.io/badge/Local%20Tests-30%20passed-brightgreen.svg)](#local-verification)
 
 Modular, cross-platform CLI package for provisioning and verifying an open-source **VLSI / ASIC RTL-to-GDSII** toolchain on **macOS** (Apple Silicon & Intel), **Ubuntu Linux**, and **WSL2**.
 
@@ -115,7 +115,6 @@ EDA-Tools-OpenSource/
 ├── tests/
 │   └── test_suite.sh                  # Automated test suite
 ├── .github/
-│   ├── workflows/ci.yml               # GitHub Actions CI (ubuntu + macos)
 │   ├── ISSUE_TEMPLATE/                # Bug & feature forms
 │   └── pull_request_template.md
 ├── .editorconfig
@@ -155,6 +154,19 @@ EDA-Tools-OpenSource/
 | Python | 3.10+ | 3.11+ |
 
 </details>
+
+---
+
+## Local Verification
+
+This repository intentionally uses **local verification** instead of GitHub Actions or scheduled CI workflows (zero hosted CI usage/billing). Run `make test` locally before pushing changes or cutting a release and update the status below:
+
+| Date | Platform | Command | Result |
+| :--- | :--- | :--- | :--- |
+| 2026-12-21 | macOS (`Darwin arm64`) | `make test` | **30 passed, 0 failed** |
+| 2026-12-21 | macOS (`Darwin arm64`) | `make dist` | **OK** (`tar.gz` + `.sha256` built) |
+
+*(Checks cover `bash -n` syntax on all scripts, CLI contracts, `LABROOT` path guards, staged `DESTDIR` install + `eda-tools verify`, and `ruby -c` on the Homebrew formula. Earlier Ubuntu ShellCheck pass confirmed zero warnings after `744f5f8`.)*
 
 ---
 

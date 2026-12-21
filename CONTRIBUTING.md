@@ -12,7 +12,7 @@ Contributions to **eda-tools-opensource** are welcome — especially fixes for u
 
 ## Local Development
 
-Run the full test suite before opening a pull request:
+This project runs verification **locally** rather than using GitHub Actions. Run the full test suite before opening a pull request and include the output in your PR description:
 
 ```bash
 make test
