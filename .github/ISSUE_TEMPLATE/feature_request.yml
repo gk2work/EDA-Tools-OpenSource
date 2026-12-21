@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest a new EDA tool, platform, or improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the tool, platform, or improvement you would like.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Links to upstream install docs, Homebrew formulas, or APT packages.

@@ -1,0 +1,38 @@
+name: Bug report
+description: Report an installation or verification issue
+labels: [bug]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - macOS (Apple Silicon arm64)
+        - macOS (Intel x86_64)
+        - Ubuntu 24.04 LTS
+        - Ubuntu 22.04 LTS
+        - WSL2 (Windows 11)
+        - WSL2 (Windows 10)
+        - Other Linux
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: eda-tools version
+      placeholder: eda-tools v1.2.0
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Command run and error output
+      description: Paste the exact command and relevant terminal output.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: verify
+    attributes:
+      label: Output of `eda-tools verify`
+      render: shell

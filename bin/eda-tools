@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# eda-tools — Unified CLI entrypoint for eda-tools-opensource
+# Copyright (c) 2026 Gautam Kumar (https://github.com/gk2work)
+# SPDX-License-Identifier: MIT
+
+set -euo pipefail
+
+# Resolve symlinked binary location
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+    DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+    SOURCE="$(readlink "$SOURCE")"
+    case "$SOURCE" in
+        /*) ;;
+        *) SOURCE="${DIR}/${SOURCE}" ;;
+    esac
+done
+BIN_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+
+find_data_dir() {
+    local candidate
+    for candidate in \
+        "${BIN_DIR}/.." \
+        "${BIN_DIR}/../libexec" \
+        "${BIN_DIR}/../share/eda-tools-opensource"
+    do
+        if [ -f "${candidate}/scripts/verify.sh" ] && [ -f "${candidate}/lib/common.sh" ]; then
+            cd -P "$candidate" && pwd
+            return 0
+        fi
+    done
+    printf '[ERROR] Could not locate eda-tools-opensource assets relative to %s\n' "$BIN_DIR" >&2
+    exit 1
+}
+
+DATA_DIR="$(find_data_dir)"
+VERSION="1.2.0"
+if [ -f "${DATA_DIR}/VERSION" ]; then
+    VERSION="$(tr -d '[:space:]' < "${DATA_DIR}/VERSION")"
+fi
+
+usage() {
+    cat << EOF
+eda-tools v${VERSION} — Cross-platform Open-Source EDA toolchain manager
+
+Usage:
+  eda-tools <command> [options]
+
+Commands:
+  install digital [opts]   Install digital RTL-to-GDSII tools (scripts/digital.sh)
+  install analog           Install analog IC tools & SKY130 PDK (scripts/analog.sh)
+  install openlane         Install Docker + OpenLane environment (scripts/openlane.sh)
+  install all [opts]       Run openlane, analog, and digital installers sequentially
+  verify                   Check installed tools, versions, and SKY130 PDK paths
+  path                     Print path to packaged scripts and libraries
+  -v, --version            Show version information
+  -h, --help               Show this help message
+
+Options (install digital):
+  --skip-openroad          (Linux) Skip native OpenROAD and OpenSTA builds
+  --build-openroad         (macOS) Opt into native OpenROAD and OpenSTA builds
+
+Environment:
+  LABROOT                  Override workspace path (default: ~/eda-lab on macOS, /labroot on Linux)
+  VERILATOR_TAG            Override Verilator tag built on Linux (default: v5.038)
+EOF
+}
+
+if [ $# -eq 0 ]; then
+    usage
+    exit 0
+fi
+
+CMD="$1"
+shift
+
+case "$CMD" in
+    -v|--version|version)
+        printf 'eda-tools v%s\n' "$VERSION"
+        ;;
+    -h|--help|help)
+        usage
+        ;;
+    path)
+        printf '%s\n' "$DATA_DIR"
+        ;;
+    verify)
+        exec bash "${DATA_DIR}/scripts/verify.sh" "$@"
+        ;;
+    install)
+        if [ $# -eq 0 ]; then
+            printf '[ERROR] Specify a target: digital | analog | openlane | all\n' >&2
+            exit 1
+        fi
+        TARGET="$1"
+        shift
+        case "$TARGET" in
+            digital)
+                exec bash "${DATA_DIR}/scripts/digital.sh" "$@"
+                ;;
+            analog|pdk)
+                exec bash "${DATA_DIR}/scripts/analog.sh" "$@"
+                ;;
+            openlane)
+                exec bash "${DATA_DIR}/scripts/openlane.sh" "$@"
+                ;;
+            all)
+                bash "${DATA_DIR}/scripts/openlane.sh"
+                bash "${DATA_DIR}/scripts/analog.sh"
+                bash "${DATA_DIR}/scripts/digital.sh" "$@"
+                ;;
+            *)
+                printf '[ERROR] Unknown install target: %s\n' "$TARGET" >&2
+                printf 'Valid targets: digital | analog | openlane | all\n' >&2
+                exit 1
+                ;;
+        esac
+        ;;
+    *)
+        printf '[ERROR] Unknown command: %s\n' "$CMD" >&2
+        printf 'Run "eda-tools --help" for usage.\n' >&2
+        exit 1
+        ;;
+esac

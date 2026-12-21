@@ -1,0 +1,5 @@
+# ShellCheck configuration for eda-tools-opensource
+shell=bash
+external-sources=true
+# Allow dynamic sourcing of lib/common.sh relative to script path
+disable=SC1091

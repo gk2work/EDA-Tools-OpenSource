@@ -5,9 +5,9 @@
 
 set -u
 
-SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/common.sh
-source "${SCRIPT_DIR}/lib/common.sh"
+ROOT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../lib/common.sh
+source "${ROOT_DIR}/lib/common.sh"
 
 printf 'EDA Tools Environment Check — %s (%s)\n\n' "$OS" "$ARCH"
 
